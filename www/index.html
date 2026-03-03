@@ -75,6 +75,10 @@
         background: #1b262c;
         color: #fff;
       }
+      #sdk-mode {
+        background: #f4a261;
+        color: #1b1b1b;
+      }
       #claw-open {
         background: #0f9d58;
         color: #fff;
@@ -118,6 +122,7 @@
         <button id="claw-open">Claw Open</button>
         <button id="claw-close">Claw Close</button>
         <button id="home">Home</button>
+        <button id="sdk-mode">Enable SDK Mode</button>
       </div>
     </main>
     <script>
@@ -165,6 +170,9 @@
       });
       document.getElementById("home").addEventListener("click", () => {
         callApi("/api/home").then(() => setTimeout(refreshState, 250));
+      });
+      document.getElementById("sdk-mode").addEventListener("click", () => {
+        callApi("/api/wakeup");
       });
       bindSliders();
       refreshState();
