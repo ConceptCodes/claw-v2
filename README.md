@@ -117,4 +117,4 @@ Feel free to adapt the hardware or commands to suit your own robotic claw projec
 
 ## Roadmap
 - [x] Enhance commands 
-- [ ] Add a web interface for easier control
+- [x] Add a web interface for easier control
