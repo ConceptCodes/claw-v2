@@ -75,15 +75,33 @@ def enable_sdk_mode():
     logger.info("SDK Mode enabled.")
 
 
-def _json_error_response(request: Request, message: str, status_code: int = 400):
-    status_text = "Bad Request" if status_code == 400 else "Error"
-    payload = {"status": "error", "message": message}
+def _html_response(request: Request, body: str, status_code: int = 200):
+    """Return an HTML fragment response."""
+    status_text = "OK" if status_code == 200 else "Error"
     return Response(
         request,
-        body=json.dumps(payload),
-        content_type="application/json",
+        body=body,
+        content_type="text/html",
         status=(status_code, status_text),
     )
+
+
+def _render_slider_value(component: str, angle: int) -> str:
+    """Render a single slider output element (for direct target swap)."""
+    return f"{angle}"
+
+
+def _render_slider_value_oob(component: str, angle: int) -> str:
+    """Render a slider output element with OOB swap attribute."""
+    return f'<output id="{component}-val" hx-swap-oob="innerHTML">{angle}</output>'
+
+
+def _render_all_slider_values_oob() -> str:
+    """Render all slider outputs as OOB swap HTML fragments."""
+    parts = []
+    for component in ["base", "arm1", "arm2", "wrist"]:
+        parts.append(_render_slider_value_oob(component, current_angles[component]))
+    return "".join(parts)
 
 
 @server.route("/")
@@ -93,28 +111,46 @@ def serve_index(request: Request):
 
 @server.route("/api/state")
 def api_state(request: Request):
-    return JSONResponse(request, {"status": "ok", "state": current_angles.copy()})
+    """Return all slider output elements as OOB swap HTML fragments."""
+    return _html_response(request, _render_all_slider_values_oob())
 
 
 @server.route("/api/set")
 def api_set_angle(request: Request):
+    """Set servo angle and return the updated output element."""
     params = request.query_params
     raw_component = params.get("component")
     if not raw_component:
-        return _json_error_response(request, "Missing 'component' parameter")
+        return _html_response(
+            request,
+            '<div class="error">Missing component parameter</div>',
+            status_code=400,
+        )
 
     component = raw_component.lower()
     if component not in COMPONENTS:
-        return _json_error_response(request, f"Unknown component '{component}'")
+        return _html_response(
+            request,
+            f'<div class="error">Unknown component: {component}</div>',
+            status_code=400,
+        )
 
     raw_angle = params.get("angle")
     if raw_angle is None:
-        return _json_error_response(request, "Missing 'angle' parameter")
+        return _html_response(
+            request,
+            '<div class="error">Missing angle parameter</div>',
+            status_code=400,
+        )
 
     try:
         angle = int(raw_angle)
     except ValueError:
-        return _json_error_response(request, "Angle must be an integer")
+        return _html_response(
+            request,
+            '<div class="error">Angle must be an integer</div>',
+            status_code=400,
+        )
 
     clamped_angle = max(0, min(180, angle))
     servo = COMPONENTS[component]
@@ -122,26 +158,26 @@ def api_set_angle(request: Request):
     current_angles[component] = clamped_angle
     logger.info(f"API set {component} → {clamped_angle}")
 
-    return JSONResponse(
-        request,
-        {
-            "status": "ok",
-            "component": component,
-            "angle": clamped_angle,
-        },
-    )
+    # For claw, return nothing visible (no slider)
+    if component == "claw":
+        return _html_response(request, "")
+
+    # Return just the output element for this slider
+    return _html_response(request, _render_slider_value(component, clamped_angle))
 
 
 @server.route("/api/home")
 def api_home(request: Request):
+    """Home all servos and return updated slider outputs as OOB swap."""
     home()
-    return JSONResponse(request, {"status": "ok"})
+    return _html_response(request, _render_all_slider_values_oob())
 
 
 @server.route("/api/wakeup")
 def api_wakeup(request: Request):
+    """Enable SDK mode."""
     enable_sdk_mode()
-    return JSONResponse(request, {"status": "ok"})
+    return _html_response(request, '<span class="status">SDK Mode enabled</span>')
 
 
 def parse_command(request: str):
@@ -150,7 +186,7 @@ def parse_command(request: str):
 
     if cmd in ("state", "wakeup", "home"):
         return (cmd,)
-    
+
     if cmd not in COMPONENTS:
         raise InvalidCommandError(f"Unknown component: {cmd}")
     action = parts[1] if len(parts) > 1 else None
