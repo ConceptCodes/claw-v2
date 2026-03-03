@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Claw Controller</title>
+    <script src="https://unpkg.com/htmx.org@1.9.6"></script>
     <style>
       :root {
         color: #0d1b2a;
@@ -94,7 +95,7 @@
       }
     </style>
   </head>
-  <body>
+  <body hx-get="/api/state" hx-trigger="load">
     <header>
       <h1>Claw Control</h1>
       <p>Adjust servos, home the arm, and open or close the claw.</p>
@@ -103,79 +104,78 @@
       <div class="sliders">
         <div class="slider" data-component="base">
           <label for="base">Base<span><output id="base-val">90</output>°</span></label>
-          <input id="base" type="range" min="0" max="180" value="90" />
+          <input id="base" type="range" min="0" max="180" value="90"
+            hx-post="/api/set"
+            hx-vals='{"component":"base","angle":this.value}'
+            hx-trigger="change"
+            hx-on:input="document.getElementById('base-val').textContent = this.value" />
         </div>
         <div class="slider" data-component="arm1">
           <label for="arm1">Arm 1<span><output id="arm1-val">90</output>°</span></label>
-          <input id="arm1" type="range" min="0" max="180" value="90" />
+          <input id="arm1" type="range" min="0" max="180" value="90"
+            hx-post="/api/set"
+            hx-vals='{"component":"arm1","angle":this.value}'
+            hx-trigger="change"
+            hx-on:input="document.getElementById('arm1-val').textContent = this.value" />
         </div>
         <div class="slider" data-component="arm2">
           <label for="arm2">Arm 2<span><output id="arm2-val">90</output>°</span></label>
-          <input id="arm2" type="range" min="0" max="180" value="90" />
+          <input id="arm2" type="range" min="0" max="180" value="90"
+            hx-post="/api/set"
+            hx-vals='{"component":"arm2","angle":this.value}'
+            hx-trigger="change"
+            hx-on:input="document.getElementById('arm2-val').textContent = this.value" />
         </div>
         <div class="slider" data-component="wrist">
           <label for="wrist">Wrist<span><output id="wrist-val">90</output>°</span></label>
-          <input id="wrist" type="range" min="0" max="180" value="90" />
+          <input id="wrist" type="range" min="0" max="180" value="90"
+            hx-post="/api/set"
+            hx-vals='{"component":"wrist","angle":this.value}'
+            hx-trigger="change"
+            hx-on:input="document.getElementById('wrist-val').textContent = this.value" />
         </div>
       </div>
       <div class="actions">
-        <button id="claw-open">Claw Open</button>
-        <button id="claw-close">Claw Close</button>
-        <button id="home">Home</button>
-        <button id="sdk-mode">Enable SDK Mode</button>
+        <button id="claw-open"
+          hx-post="/api/set"
+          hx-vals='{"component":"claw","angle":"180"}'
+          hx-trigger="click">Claw Open</button>
+        <button id="claw-close"
+          hx-post="/api/set"
+          hx-vals='{"component":"claw","angle":"0"}'
+          hx-trigger="click">Claw Close</button>
+        <button id="home"
+          hx-post="/api/home"
+          hx-trigger="click"
+          hx-on:click="document.body.setAttribute('hx-get', '/api/state'); document.body.setAttribute('hx-trigger', 'load'); htmx.trigger(document.body, 'load')">Home</button>
+        <button id="sdk-mode"
+          hx-post="/api/wakeup"
+          hx-trigger="click">Enable SDK Mode</button>
       </div>
     </main>
     <script>
-      const sliderNames = ["base", "arm1", "arm2", "wrist"];
-      const outputs = sliderNames.reduce((acc, name) => {
-        acc[name] = document.getElementById(`${name}-val`);
-        return acc;
-      }, {});
-      const setSlider = (name, value) => {
-        const slider = document.getElementById(name);
-        if (slider) {
-          slider.value = value;
-          outputs[name].textContent = value;
+      document.body.addEventListener('htmx:beforeSwap', (evt) => {
+        if (evt.detail.xhr.responseURL.includes('/api/state')) {
+          const data = JSON.parse(evt.detail.xhr.responseText);
+          if (typeof data.base === 'number') {
+            document.getElementById('base').value = data.base;
+            document.getElementById('base-val').textContent = data.base;
+          }
+          if (typeof data.arm1 === 'number') {
+            document.getElementById('arm1').value = data.arm1;
+            document.getElementById('arm1-val').textContent = data.arm1;
+          }
+          if (typeof data.arm2 === 'number') {
+            document.getElementById('arm2').value = data.arm2;
+            document.getElementById('arm2-val').textContent = data.arm2;
+          }
+          if (typeof data.wrist === 'number') {
+            document.getElementById('wrist').value = data.wrist;
+            document.getElementById('wrist-val').textContent = data.wrist;
+          }
+          evt.preventDefault();
         }
-      };
-      const callApi = (url) => fetch(url).catch(() => {});
-      const bindSliders = () => {
-        sliderNames.forEach((name) => {
-          const slider = document.getElementById(name);
-          slider.addEventListener("input", () => {
-            outputs[name].textContent = slider.value;
-          });
-          slider.addEventListener("change", () => {
-            callApi(`/api/set?component=${name}&angle=${slider.value}`);
-          });
-        });
-      };
-      const refreshState = () => {
-        fetch("/api/state")
-          .then((res) => res.json())
-          .then((data) => {
-            sliderNames.forEach((name) => {
-              if (typeof data[name] === "number") {
-                setSlider(name, data[name]);
-              }
-            });
-          })
-          .catch(() => {});
-      };
-      document.getElementById("claw-open").addEventListener("click", () => {
-        callApi("/api/set?component=claw&angle=180");
       });
-      document.getElementById("claw-close").addEventListener("click", () => {
-        callApi("/api/set?component=claw&angle=0");
-      });
-      document.getElementById("home").addEventListener("click", () => {
-        callApi("/api/home").then(() => setTimeout(refreshState, 250));
-      });
-      document.getElementById("sdk-mode").addEventListener("click", () => {
-        callApi("/api/wakeup");
-      });
-      bindSliders();
-      refreshState();
     </script>
   </body>
 </html>
