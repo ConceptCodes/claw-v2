@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Claw Controller</title>
+    <style>
+      :root {
+        color: #0d1b2a;
+        font-family: "Helvetica Neue", system-ui, sans-serif;
+        background: radial-gradient(circle at top, #dfe7fd, #f9fbff 40%);
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        padding: 1.5rem;
+        background-color: transparent;
+      }
+      header {
+        text-align: center;
+      }
+      .panel {
+        background: rgba(255, 255, 255, 0.85);
+        border-radius: 1rem;
+        padding: 1rem;
+        box-shadow: 0 10px 25px rgba(13, 27, 42, 0.1);
+      }
+      .sliders {
+        display: grid;
+        gap: 1rem;
+      }
+      .slider {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+      label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.95rem;
+        letter-spacing: 0.02em;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: #2f80ed;
+      }
+      output {
+        font-family: monospace;
+        text-align: right;
+      }
+      .actions {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      .actions button {
+        flex: 1 1 120px;
+        border: none;
+        border-radius: 999px;
+        padding: 0.75rem 1rem;
+        font-size: 0.95rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+      }
+      .actions button:active {
+        transform: scale(0.97);
+        box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.1);
+      }
+      #home {
+        background: #1b262c;
+        color: #fff;
+      }
+      #claw-open {
+        background: #0f9d58;
+        color: #fff;
+      }
+      #claw-close {
+        background: #e63946;
+        color: #fff;
+      }
+      @media (min-width: 700px) {
+        .sliders {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Claw Control</h1>
+      <p>Adjust servos, home the arm, and open or close the claw.</p>
+    </header>
+    <main class="panel">
+      <div class="sliders">
+        <div class="slider" data-component="base">
+          <label for="base">Base<span><output id="base-val">90</output>°</span></label>
+          <input id="base" type="range" min="0" max="180" value="90" />
+        </div>
+        <div class="slider" data-component="arm1">
+          <label for="arm1">Arm 1<span><output id="arm1-val">90</output>°</span></label>
+          <input id="arm1" type="range" min="0" max="180" value="90" />
+        </div>
+        <div class="slider" data-component="arm2">
+          <label for="arm2">Arm 2<span><output id="arm2-val">90</output>°</span></label>
+          <input id="arm2" type="range" min="0" max="180" value="90" />
+        </div>
+        <div class="slider" data-component="wrist">
+          <label for="wrist">Wrist<span><output id="wrist-val">90</output>°</span></label>
+          <input id="wrist" type="range" min="0" max="180" value="90" />
+        </div>
+      </div>
+      <div class="actions">
+        <button id="claw-open">Claw Open</button>
+        <button id="claw-close">Claw Close</button>
+        <button id="home">Home</button>
+      </div>
+    </main>
+    <script>
+      const sliderNames = ["base", "arm1", "arm2", "wrist"];
+      const outputs = sliderNames.reduce((acc, name) => {
+        acc[name] = document.getElementById(`${name}-val`);
+        return acc;
+      }, {});
+      const setSlider = (name, value) => {
+        const slider = document.getElementById(name);
+        if (slider) {
+          slider.value = value;
+          outputs[name].textContent = value;
+        }
+      };
+      const callApi = (url) => fetch(url).catch(() => {});
+      const bindSliders = () => {
+        sliderNames.forEach((name) => {
+          const slider = document.getElementById(name);
+          slider.addEventListener("input", () => {
+            outputs[name].textContent = slider.value;
+          });
+          slider.addEventListener("change", () => {
+            callApi(`/api/set?component=${name}&angle=${slider.value}`);
+          });
+        });
+      };
+      const refreshState = () => {
+        fetch("/api/state")
+          .then((res) => res.json())
+          .then((data) => {
+            sliderNames.forEach((name) => {
+              if (typeof data[name] === "number") {
+                setSlider(name, data[name]);
+              }
+            });
+          })
+          .catch(() => {});
+      };
+      document.getElementById("claw-open").addEventListener("click", () => {
+        callApi("/api/set?component=claw&angle=180");
+      });
+      document.getElementById("claw-close").addEventListener("click", () => {
+        callApi("/api/set?component=claw&angle=0");
+      });
+      document.getElementById("home").addEventListener("click", () => {
+        callApi("/api/home").then(() => setTimeout(refreshState, 250));
+      });
+      bindSliders();
+      refreshState();
+    </script>
+  </body>
+</html>
