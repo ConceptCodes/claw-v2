@@ -1,202 +1,881 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
+<head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Claw Controller</title>
+    <title>CLAW TERMINAL v1.0</title>
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
     <style>
-      :root {
-        color: #0d1b2a;
-        font-family: "Helvetica Neue", system-ui, sans-serif;
-        background: radial-gradient(circle at top, #dfe7fd, #f9fbff 40%);
-      }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-        padding: 1.5rem;
-        background-color: transparent;
-      }
-      header {
-        text-align: center;
-      }
-      .panel {
-        background: rgba(255, 255, 255, 0.85);
-        border-radius: 1rem;
-        padding: 1rem;
-        box-shadow: 0 10px 25px rgba(13, 27, 42, 0.1);
-      }
-      .sliders {
-        display: grid;
-        gap: 1rem;
-      }
-      .slider {
-        display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
-      }
-      label {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.95rem;
-        letter-spacing: 0.02em;
-      }
-      input[type="range"] {
-        width: 100%;
-        accent-color: #2f80ed;
-      }
-      output {
-        font-family: monospace;
-        text-align: right;
-      }
-      .actions {
-        display: flex;
-        gap: 0.75rem;
-        flex-wrap: wrap;
-        justify-content: center;
-      }
-      .actions button {
-        flex: 1 1 120px;
-        border: none;
-        border-radius: 999px;
-        padding: 0.75rem 1rem;
-        font-size: 0.95rem;
-        font-weight: 600;
-        cursor: pointer;
-        transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
-      }
-      .actions button:active {
-        transform: scale(0.97);
-        box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.1);
-      }
-      #home {
-        background: #1b262c;
-        color: #fff;
-      }
-      #sdk-mode {
-        background: #f4a261;
-        color: #1b1b1b;
-      }
-      #claw-open {
-        background: #0f9d58;
-        color: #fff;
-      }
-      #claw-close {
-        background: #e63946;
-        color: #fff;
-      }
-      /* Loading state */
-      .htmx-request {
-        opacity: 0.5;
-        cursor: wait;
-      }
-      .htmx-request input,
-      .htmx-request button {
-        pointer-events: none;
-      }
-      /* Status feedback */
-      .status {
-        font-size: 0.85rem;
-        color: #2f80ed;
-      }
-      .error {
-        font-size: 0.85rem;
-        color: #e63946;
-        padding: 0.5rem;
-        background: rgba(230, 57, 70, 0.1);
-        border-radius: 0.5rem;
-        text-align: center;
-      }
-      @media (min-width: 700px) {
-        .sliders {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+        :root {
+            /* PCB Colors */
+            --pcb-green: #1a3d1a;
+            --pcb-green-light: #2a5a2a;
+            --pcb-green-dark: #0f2a0f;
+            --pcb-surface: #1a331a;
+            
+            /* Copper Traces */
+            --copper: #cd7f32;
+            --copper-bright: #e8a84c;
+            --copper-dark: #8b5a2b;
+            
+            /* Electric Accents */
+            --electric-blue: #00d4ff;
+            --electric-blue-dim: #0099cc;
+            --signal-green: #00ff88;
+            --signal-red: #ff3366;
+            --signal-yellow: #ffcc00;
+            
+            /* Terminal Colors */
+            --terminal-bg: #0a0f0a;
+            --terminal-text: #00ff88;
+            --terminal-dim: #006633;
+            
+            /* Layout */
+            --border-angle: 12px;
+            --glow-spread: 0 0 20px;
         }
-      }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Fira Code', monospace;
+            background: var(--pcb-green-dark);
+            min-height: 100vh;
+            color: #e0e0e0;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Circuit Board Pattern Background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                /* Horizontal traces */
+                linear-gradient(90deg, transparent 49%, var(--copper-dark) 49%, var(--copper-dark) 51%, transparent 51%),
+                /* Vertical traces */
+                linear-gradient(0deg, transparent 49%, var(--copper-dark) 49%, var(--copper-dark) 51%, transparent 51%),
+                /* PCB texture */
+                radial-gradient(circle at 20% 30%, rgba(42, 90, 42, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 80% 70%, rgba(42, 90, 42, 0.3) 0%, transparent 50%);
+            background-size: 
+                60px 60px,
+                60px 60px,
+                200px 200px,
+                200px 200px;
+            opacity: 0.15;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Main Container */
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+            display: grid;
+            gap: 1.5rem;
+        }
+
+        /* Header Panel */
+        .header-panel {
+            background: linear-gradient(135deg, var(--pcb-green) 0%, var(--pcb-surface) 100%);
+            border: 2px solid var(--copper);
+            border-radius: 0;
+            padding: 1.5rem 2rem;
+            position: relative;
+            clip-path: polygon(
+                0 0,
+                calc(100% - var(--border-angle)) 0,
+                100% var(--border-angle),
+                100% 100%,
+                var(--border-angle) 100%,
+                0 calc(100% - var(--border-angle))
+            );
+        }
+
+        .header-panel::before {
+            content: '';
+            position: absolute;
+            top: -1px;
+            left: -1px;
+            right: -1px;
+            bottom: -1px;
+            background: linear-gradient(45deg, var(--copper-bright), var(--copper), var(--copper-dark));
+            clip-path: polygon(
+                0 0,
+                calc(100% - var(--border-angle)) 0,
+                100% var(--border-angle),
+                100% 2px,
+                var(--border-angle) 2px,
+                2px calc(100% - var(--border-angle)),
+                2px 0
+            );
+            z-index: -1;
+        }
+
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .title-section h1 {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            color: var(--copper-bright);
+            text-transform: uppercase;
+            text-shadow: 0 0 10px rgba(205, 127, 50, 0.5);
+        }
+
+        .title-section .subtitle {
+            font-size: 0.75rem;
+            color: var(--copper);
+            letter-spacing: 0.2em;
+            margin-top: 0.25rem;
+            opacity: 0.8;
+        }
+
+        /* Status LEDs */
+        .status-leds {
+            display: flex;
+            gap: 1.5rem;
+            align-items: center;
+        }
+
+        .led-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .led-label {
+            font-size: 0.65rem;
+            letter-spacing: 0.1em;
+            color: var(--copper);
+            text-transform: uppercase;
+        }
+
+        .led {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #1a1a1a;
+            border: 2px solid var(--copper-dark);
+            position: relative;
+        }
+
+        .led.active {
+            background: var(--signal-green);
+            box-shadow: var(--glow-spread) var(--signal-green);
+            animation: pulse-green 2s ease-in-out infinite;
+        }
+
+        .led.warning {
+            background: var(--signal-yellow);
+            box-shadow: var(--glow-spread) var(--signal-yellow);
+            animation: pulse-yellow 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse-green {
+            0%, 100% { opacity: 1; box-shadow: var(--glow-spread) var(--signal-green); }
+            50% { opacity: 0.7; box-shadow: 0 0 10px var(--signal-green); }
+        }
+
+        @keyframes pulse-yellow {
+            0%, 100% { opacity: 1; box-shadow: var(--glow-spread) var(--signal-yellow); }
+            50% { opacity: 0.6; box-shadow: 0 0 8px var(--signal-yellow); }
+        }
+
+        /* Main Grid Layout */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (min-width: 900px) {
+            .main-grid {
+                grid-template-columns: 2fr 1fr;
+            }
+        }
+
+        /* Control Panel */
+        .control-panel {
+            background: var(--terminal-bg);
+            border: 2px solid var(--copper);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .control-panel::before {
+            content: 'SERVO CONTROL MATRIX';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 0.5rem 1rem;
+            background: linear-gradient(90deg, var(--pcb-green), var(--pcb-surface));
+            border-bottom: 2px solid var(--copper);
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.15em;
+            color: var(--copper-bright);
+        }
+
+        .panel-content {
+            padding: 3rem 1.5rem 1.5rem;
+            display: grid;
+            gap: 2rem;
+        }
+
+        /* Servo Controls */
+        .servo-grid {
+            display: grid;
+            gap: 1.5rem;
+        }
+
+        .servo-control {
+            position: relative;
+        }
+
+        /* Copper trace connector */
+        .servo-control::before {
+            content: '';
+            position: absolute;
+            left: -1.5rem;
+            top: 50%;
+            width: 1rem;
+            height: 2px;
+            background: var(--copper);
+            box-shadow: 0 0 5px var(--copper);
+        }
+
+        .servo-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 0.75rem;
+        }
+
+        .servo-label {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--electric-blue);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .servo-value {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--signal-green);
+            text-shadow: 0 0 8px var(--signal-green);
+            min-width: 60px;
+            text-align: right;
+        }
+
+        .servo-value::after {
+            content: '°';
+            opacity: 0.6;
+        }
+
+        /* Custom Slider */
+        .slider-track {
+            position: relative;
+            height: 8px;
+            background: #0a0a0a;
+            border: 1px solid var(--copper-dark);
+            border-radius: 0;
+            overflow: hidden;
+        }
+
+        .slider-track::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--copper), transparent);
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            background: transparent;
+            cursor: pointer;
+            position: relative;
+            z-index: 2;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 28px;
+            background: linear-gradient(180deg, var(--copper-bright), var(--copper));
+            border: 2px solid var(--copper-dark);
+            cursor: grab;
+            position: relative;
+            box-shadow: 0 0 10px rgba(205, 127, 50, 0.5);
+            clip-path: polygon(
+                20% 0%, 80% 0%, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0% 80%, 0% 20%
+            );
+        }
+
+        input[type="range"]::-webkit-slider-thumb:active {
+            cursor: grabbing;
+            box-shadow: 0 0 20px rgba(205, 127, 50, 0.8);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 28px;
+            background: linear-gradient(180deg, var(--copper-bright), var(--copper));
+            border: 2px solid var(--copper-dark);
+            cursor: grab;
+            border-radius: 0;
+            box-shadow: 0 0 10px rgba(205, 127, 50, 0.5);
+        }
+
+        input[type="range"]:focus {
+            outline: none;
+        }
+
+        input[type="range"]:focus-visible::-webkit-slider-thumb {
+            box-shadow: 0 0 0 3px var(--electric-blue), 0 0 20px var(--electric-blue);
+        }
+
+        /* Quick Actions Panel */
+        .actions-panel {
+            background: var(--terminal-bg);
+            border: 2px solid var(--copper);
+            position: relative;
+        }
+
+        .actions-panel::before {
+            content: 'QUICK COMMANDS';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 0.5rem 1rem;
+            background: linear-gradient(90deg, var(--pcb-green), var(--pcb-surface));
+            border-bottom: 2px solid var(--copper);
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.15em;
+            color: var(--copper-bright);
+        }
+
+        .actions-content {
+            padding: 3rem 1rem 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .action-btn {
+            background: linear-gradient(135deg, var(--pcb-green) 0%, var(--pcb-surface) 100%);
+            border: 2px solid var(--copper);
+            color: var(--copper-bright);
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 1rem 1.5rem;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.2s ease;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .action-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(205, 127, 50, 0.2), transparent);
+            transition: left 0.4s ease;
+        }
+
+        .action-btn:hover::before {
+            left: 100%;
+        }
+
+        .action-btn:hover {
+            background: linear-gradient(135deg, var(--pcb-green-light) 0%, var(--pcb-green) 100%);
+            border-color: var(--copper-bright);
+            box-shadow: 0 0 15px rgba(205, 127, 50, 0.3);
+        }
+
+        .action-btn:active {
+            transform: scale(0.98);
+        }
+
+        .action-btn .btn-led {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--signal-green);
+            box-shadow: 0 0 8px var(--signal-green);
+            flex-shrink: 0;
+        }
+
+        .action-btn.danger .btn-led {
+            background: var(--signal-red);
+            box-shadow: 0 0 8px var(--signal-red);
+        }
+
+        .action-btn.warning .btn-led {
+            background: var(--signal-yellow);
+            box-shadow: 0 0 8px var(--signal-yellow);
+        }
+
+        /* Terminal Output */
+        .terminal-panel {
+            background: var(--terminal-bg);
+            border: 2px solid var(--copper);
+            position: relative;
+            min-height: 200px;
+        }
+
+        .terminal-panel::before {
+            content: 'SYSTEM LOG';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 0.5rem 1rem;
+            background: linear-gradient(90deg, var(--pcb-green), var(--pcb-surface));
+            border-bottom: 2px solid var(--copper);
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.15em;
+            color: var(--copper-bright);
+        }
+
+        .terminal-output {
+            padding: 3rem 1rem 1rem;
+            font-size: 0.8rem;
+            line-height: 1.6;
+            color: var(--terminal-text);
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .terminal-output::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .terminal-output::-webkit-scrollbar-track {
+            background: #0a0a0a;
+            border-left: 1px solid var(--copper-dark);
+        }
+
+        .terminal-output::-webkit-scrollbar-thumb {
+            background: var(--copper-dark);
+        }
+
+        .log-entry {
+            display: flex;
+            gap: 0.75rem;
+            margin-bottom: 0.25rem;
+            opacity: 0;
+            animation: fadeIn 0.3s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+
+        .log-timestamp {
+            color: var(--copper);
+            opacity: 0.7;
+        }
+
+        .log-message {
+            color: var(--terminal-text);
+        }
+
+        .log-message.success {
+            color: var(--signal-green);
+        }
+
+        .log-message.error {
+            color: var(--signal-red);
+        }
+
+        .log-message.warning {
+            color: var(--signal-yellow);
+        }
+
+        /* HTMX States */
+        .htmx-request .action-btn {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        .htmx-request .action-btn .btn-led {
+            animation: pulse-yellow 0.5s ease-in-out infinite;
+        }
+
+        /* Footer Info */
+        .footer-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            background: rgba(10, 15, 10, 0.8);
+            border: 1px solid var(--copper-dark);
+            font-size: 0.7rem;
+            color: var(--copper);
+            letter-spacing: 0.05em;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .connection-status .indicator {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--signal-green);
+            box-shadow: 0 0 5px var(--signal-green);
+        }
+
+        .connection-status.disconnected .indicator {
+            background: var(--signal-red);
+            box-shadow: 0 0 5px var(--signal-red);
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .container {
+                padding: 1rem;
+            }
+
+            .title-section h1 {
+                font-size: 1.8rem;
+            }
+
+            .panel-content {
+                padding: 2.5rem 1rem 1rem;
+            }
+
+            .servo-control::before {
+                display: none;
+            }
+        }
+
+        /* Animated circuit traces (decorative) */
+        .circuit-decoration {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: var(--copper);
+            opacity: 0.3;
+            z-index: 0;
+        }
+
+        .circuit-decoration::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100px;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, var(--copper-bright), transparent);
+            animation: scanLine 3s linear infinite;
+        }
+
+        @keyframes scanLine {
+            0% { left: -100px; }
+            100% { left: 100%; }
+        }
     </style>
-  </head>
-  <body 
+</head>
+<body 
     hx-get="/api/state" 
     hx-trigger="load"
     hx-swap="none"
-    hx-on:htmx:error="alert('Connection error. Check WiFi.')">
-    <header>
-      <h1>Claw Control</h1>
-      <p>Adjust servos, home the arm, and open or close the claw.</p>
-    </header>
-    <main class="panel">
-      <div class="sliders">
-        <div class="slider" data-component="base">
-          <label for="base">Base<span><output id="base-val">90</output>°</span></label>
-          <input id="base" type="range" min="0" max="180" value="90"
-            hx-post="/api/set"
-            hx-vals='{"component":"base","angle":this.value}'
-            hx-trigger="change"
-            hx-target="#base-val"
-            hx-swap="innerHTML"
-            hx-on:input="document.getElementById('base-val').textContent = this.value" />
+    hx-on:htmx:error="handleConnectionError()">
+    
+    <div class="circuit-decoration"></div>
+    
+    <div class="container">
+        <!-- Header Panel -->
+        <div class="header-panel">
+            <div class="header-content">
+                <div class="title-section">
+                    <h1>CLAW TERMINAL</h1>
+                    <div class="subtitle">SERVO CONTROL INTERFACE v1.0 // ESP32-S2</div>
+                </div>
+                <div class="status-leds">
+                    <div class="led-group">
+                        <span class="led-label">PWR</span>
+                        <div class="led active" id="power-led"></div>
+                    </div>
+                    <div class="led-group">
+                        <span class="led-label">NET</span>
+                        <div class="led active" id="network-led"></div>
+                    </div>
+                    <div class="led-group">
+                        <span class="led-label">SIG</span>
+                        <div class="led" id="signal-led"></div>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="slider" data-component="arm1">
-          <label for="arm1">Arm 1<span><output id="arm1-val">90</output>°</span></label>
-          <input id="arm1" type="range" min="0" max="180" value="90"
-            hx-post="/api/set"
-            hx-vals='{"component":"arm1","angle":this.value}'
-            hx-trigger="change"
-            hx-target="#arm1-val"
-            hx-swap="innerHTML"
-            hx-on:input="document.getElementById('arm1-val').textContent = this.value" />
+
+        <!-- Main Grid -->
+        <div class="main-grid">
+            <!-- Servo Control Panel -->
+            <div class="control-panel">
+                <div class="panel-content">
+                    <div class="servo-grid">
+                        <!-- Base Control -->
+                        <div class="servo-control">
+                            <div class="servo-header">
+                                <span class="servo-label">Base Rotation</span>
+                                <output class="servo-value" id="base-val">90</output>
+                            </div>
+                            <div class="slider-track">
+                                <input id="base" type="range" min="0" max="180" value="90"
+                                    hx-post="/api/set"
+                                    hx-vals='{"component":"base","angle":this.value}'
+                                    hx-trigger="change"
+                                    hx-target="#base-val"
+                                    hx-swap="innerHTML"
+                                    hx-on:input="document.getElementById('base-val').textContent = this.value; pulseSignal()" />
+                            </div>
+                        </div>
+
+                        <!-- Arm 1 Control -->
+                        <div class="servo-control">
+                            <div class="servo-header">
+                                <span class="servo-label">Arm Segment 1</span>
+                                <output class="servo-value" id="arm1-val">90</output>
+                            </div>
+                            <div class="slider-track">
+                                <input id="arm1" type="range" min="0" max="180" value="90"
+                                    hx-post="/api/set"
+                                    hx-vals='{"component":"arm1","angle":this.value}'
+                                    hx-trigger="change"
+                                    hx-target="#arm1-val"
+                                    hx-swap="innerHTML"
+                                    hx-on:input="document.getElementById('arm1-val').textContent = this.value; pulseSignal()" />
+                            </div>
+                        </div>
+
+                        <!-- Arm 2 Control -->
+                        <div class="servo-control">
+                            <div class="servo-header">
+                                <span class="servo-label">Arm Segment 2</span>
+                                <output class="servo-value" id="arm2-val">90</output>
+                            </div>
+                            <div class="slider-track">
+                                <input id="arm2" type="range" min="0" max="180" value="90"
+                                    hx-post="/api/set"
+                                    hx-vals='{"component":"arm2","angle":this.value}'
+                                    hx-trigger="change"
+                                    hx-target="#arm2-val"
+                                    hx-swap="innerHTML"
+                                    hx-on:input="document.getElementById('arm2-val').textContent = this.value; pulseSignal()" />
+                            </div>
+                        </div>
+
+                        <!-- Wrist Control -->
+                        <div class="servo-control">
+                            <div class="servo-header">
+                                <span class="servo-label">Wrist Tilt</span>
+                                <output class="servo-value" id="wrist-val">90</output>
+                            </div>
+                            <div class="slider-track">
+                                <input id="wrist" type="range" min="0" max="180" value="90"
+                                    hx-post="/api/set"
+                                    hx-vals='{"component":"wrist","angle":this.value}'
+                                    hx-trigger="change"
+                                    hx-target="#wrist-val"
+                                    hx-swap="innerHTML"
+                                    hx-on:input="document.getElementById('wrist-val').textContent = this.value; pulseSignal()" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column -->
+            <div style="display: grid; gap: 1.5rem;">
+                <!-- Quick Actions -->
+                <div class="actions-panel">
+                    <div class="actions-content">
+                        <button class="action-btn" id="sdk-mode"
+                            hx-post="/api/wakeup"
+                            hx-swap="none">
+                            <span class="btn-led"></span>
+                            Enable SDK Mode
+                        </button>
+                        
+                        <button class="action-btn" id="home"
+                            hx-post="/api/home"
+                            hx-swap="none">
+                            <span class="btn-led"></span>
+                            Home All Servos
+                        </button>
+                        
+                        <button class="action-btn" id="claw-open"
+                            hx-post="/api/set"
+                            hx-vals='{"component":"claw","angle":"180"}'
+                            hx-swap="none">
+                            <span class="btn-led"></span>
+                            Open Claw
+                        </button>
+                        
+                        <button class="action-btn danger" id="claw-close"
+                            hx-post="/api/set"
+                            hx-vals='{"component":"claw","angle":"0"}'
+                            hx-swap="none">
+                            <span class="btn-led"></span>
+                            Close Claw
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Terminal Output -->
+                <div class="terminal-panel">
+                    <div class="terminal-output" id="terminal-log">
+                        <div class="log-entry">
+                            <span class="log-timestamp">[BOOT]</span>
+                            <span class="log-message">System initialized</span>
+                        </div>
+                        <div class="log-entry">
+                            <span class="log-timestamp">[NET]</span>
+                            <span class="log-message">Awaiting connection...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="slider" data-component="arm2">
-          <label for="arm2">Arm 2<span><output id="arm2-val">90</output>°</span></label>
-          <input id="arm2" type="range" min="0" max="180" value="90"
-            hx-post="/api/set"
-            hx-vals='{"component":"arm2","angle":this.value}'
-            hx-trigger="change"
-            hx-target="#arm2-val"
-            hx-swap="innerHTML"
-            hx-on:input="document.getElementById('arm2-val').textContent = this.value" />
+
+        <!-- Footer Info -->
+        <div class="footer-info">
+            <div class="connection-status" id="connection-status">
+                <span class="indicator"></span>
+                <span>192.168.4.1:8889</span>
+            </div>
+            <div>UDP PROTOCOL // CIRCUITPYTHON</div>
         </div>
-        <div class="slider" data-component="wrist">
-          <label for="wrist">Wrist<span><output id="wrist-val">90</output>°</span></label>
-          <input id="wrist" type="range" min="0" max="180" value="90"
-            hx-post="/api/set"
-            hx-vals='{"component":"wrist","angle":this.value}'
-            hx-trigger="change"
-            hx-target="#wrist-val"
-            hx-swap="innerHTML"
-            hx-on:input="document.getElementById('wrist-val').textContent = this.value" />
-        </div>
-      </div>
-      <div class="actions">
-        <button id="claw-open"
-          hx-post="/api/set"
-          hx-vals='{"component":"claw","angle":"180"}'>Claw Open</button>
-        <button id="claw-close"
-          hx-post="/api/set"
-          hx-vals='{"component":"claw","angle":"0"}'>Claw Close</button>
-        <button id="home"
-          hx-post="/api/home"
-          hx-swap="none">Home</button>
-        <button id="sdk-mode"
-          hx-post="/api/wakeup">Enable SDK Mode</button>
-      </div>
-    </main>
+    </div>
+
     <script>
-      // Sync slider input values when OOB swaps update the outputs
-      document.body.addEventListener('htmx:oobBeforeSwap', (evt) => {
-        const targetId = evt.detail.target.id;
-        if (targetId && targetId.endsWith('-val')) {
-          const component = targetId.replace('-val', '');
-          const input = document.getElementById(component);
-          if (input) {
-            // Get the new value from the incoming fragment
-            const newValue = evt.detail.fragment.textContent.trim();
-            input.value = newValue;
-          }
+        // Terminal logging function
+        function logMessage(message, type = 'info') {
+            const terminal = document.getElementById('terminal-log');
+            const timestamp = new Date().toLocaleTimeString('en-US', { hour12: false });
+            
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `
+                <span class="log-timestamp">[${timestamp}]</span>
+                <span class="log-message ${type}">${message}</span>
+            `;
+            
+            terminal.appendChild(entry);
+            terminal.scrollTop = terminal.scrollHeight;
+            
+            // Limit log entries
+            while (terminal.children.length > 50) {
+                terminal.removeChild(terminal.firstChild);
+            }
         }
-      });
+
+        // Signal LED pulse
+        function pulseSignal() {
+            const led = document.getElementById('signal-led');
+            led.classList.add('active');
+            setTimeout(() => led.classList.remove('active'), 300);
+        }
+
+        // Connection error handler
+        function handleConnectionError() {
+            const status = document.getElementById('connection-status');
+            status.classList.add('disconnected');
+            logMessage('Connection lost - check WiFi', 'error');
+            
+            document.getElementById('network-led').classList.remove('active');
+            document.getElementById('network-led').classList.add('warning');
+        }
+
+        // HTMX event listeners
+        document.body.addEventListener('htmx:beforeRequest', (evt) => {
+            pulseSignal();
+        });
+
+        document.body.addEventListener('htmx:afterRequest', (evt) => {
+            if (evt.detail.successful) {
+                const path = evt.detail.pathInfo.requestPath;
+                logMessage(`Command sent: ${path}`, 'success');
+            }
+        });
+
+        // Sync slider values from OOB swaps
+        document.body.addEventListener('htmx:oobBeforeSwap', (evt) => {
+            const targetId = evt.detail.target.id;
+            if (targetId && targetId.endsWith('-val')) {
+                const component = targetId.replace('-val', '');
+                const input = document.getElementById(component);
+                if (input) {
+                    const newValue = evt.detail.fragment.textContent.trim();
+                    input.value = newValue;
+                    logMessage(`${component.toUpperCase()} → ${newValue}°`);
+                }
+            }
+        });
+
+        // Initial connection log
+        setTimeout(() => {
+            logMessage('Interface ready', 'success');
+        }, 500);
     </script>
-  </body>
+</body>
 </html>
