@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Claw Controller</title>
-    <script src="https://unpkg.com/htmx.org@1.9.6"></script>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
     <style>
       :root {
         color: #0d1b2a;
@@ -66,7 +66,7 @@
         font-size: 0.95rem;
         font-weight: 600;
         cursor: pointer;
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
       }
       .actions button:active {
         transform: scale(0.97);
@@ -88,6 +88,28 @@
         background: #e63946;
         color: #fff;
       }
+      /* Loading state */
+      .htmx-request {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      .htmx-request input,
+      .htmx-request button {
+        pointer-events: none;
+      }
+      /* Status feedback */
+      .status {
+        font-size: 0.85rem;
+        color: #2f80ed;
+      }
+      .error {
+        font-size: 0.85rem;
+        color: #e63946;
+        padding: 0.5rem;
+        background: rgba(230, 57, 70, 0.1);
+        border-radius: 0.5rem;
+        text-align: center;
+      }
       @media (min-width: 700px) {
         .sliders {
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -95,7 +117,11 @@
       }
     </style>
   </head>
-  <body hx-get="/api/state" hx-trigger="load">
+  <body 
+    hx-get="/api/state" 
+    hx-trigger="load"
+    hx-swap="none"
+    hx-on:htmx:error="alert('Connection error. Check WiFi.')">
     <header>
       <h1>Claw Control</h1>
       <p>Adjust servos, home the arm, and open or close the claw.</p>
@@ -108,6 +134,8 @@
             hx-post="/api/set"
             hx-vals='{"component":"base","angle":this.value}'
             hx-trigger="change"
+            hx-target="#base-val"
+            hx-swap="innerHTML"
             hx-on:input="document.getElementById('base-val').textContent = this.value" />
         </div>
         <div class="slider" data-component="arm1">
@@ -116,6 +144,8 @@
             hx-post="/api/set"
             hx-vals='{"component":"arm1","angle":this.value}'
             hx-trigger="change"
+            hx-target="#arm1-val"
+            hx-swap="innerHTML"
             hx-on:input="document.getElementById('arm1-val').textContent = this.value" />
         </div>
         <div class="slider" data-component="arm2">
@@ -124,6 +154,8 @@
             hx-post="/api/set"
             hx-vals='{"component":"arm2","angle":this.value}'
             hx-trigger="change"
+            hx-target="#arm2-val"
+            hx-swap="innerHTML"
             hx-on:input="document.getElementById('arm2-val').textContent = this.value" />
         </div>
         <div class="slider" data-component="wrist">
@@ -132,48 +164,37 @@
             hx-post="/api/set"
             hx-vals='{"component":"wrist","angle":this.value}'
             hx-trigger="change"
+            hx-target="#wrist-val"
+            hx-swap="innerHTML"
             hx-on:input="document.getElementById('wrist-val').textContent = this.value" />
         </div>
       </div>
       <div class="actions">
         <button id="claw-open"
           hx-post="/api/set"
-          hx-vals='{"component":"claw","angle":"180"}'
-          hx-trigger="click">Claw Open</button>
+          hx-vals='{"component":"claw","angle":"180"}'>Claw Open</button>
         <button id="claw-close"
           hx-post="/api/set"
-          hx-vals='{"component":"claw","angle":"0"}'
-          hx-trigger="click">Claw Close</button>
+          hx-vals='{"component":"claw","angle":"0"}'>Claw Close</button>
         <button id="home"
           hx-post="/api/home"
-          hx-trigger="click"
-          hx-on:click="document.body.setAttribute('hx-get', '/api/state'); document.body.setAttribute('hx-trigger', 'load'); htmx.trigger(document.body, 'load')">Home</button>
+          hx-swap="none">Home</button>
         <button id="sdk-mode"
-          hx-post="/api/wakeup"
-          hx-trigger="click">Enable SDK Mode</button>
+          hx-post="/api/wakeup">Enable SDK Mode</button>
       </div>
     </main>
     <script>
-      document.body.addEventListener('htmx:beforeSwap', (evt) => {
-        if (evt.detail.xhr.responseURL.includes('/api/state')) {
-          const data = JSON.parse(evt.detail.xhr.responseText);
-          if (typeof data.base === 'number') {
-            document.getElementById('base').value = data.base;
-            document.getElementById('base-val').textContent = data.base;
+      // Sync slider input values when OOB swaps update the outputs
+      document.body.addEventListener('htmx:oobBeforeSwap', (evt) => {
+        const targetId = evt.detail.target.id;
+        if (targetId && targetId.endsWith('-val')) {
+          const component = targetId.replace('-val', '');
+          const input = document.getElementById(component);
+          if (input) {
+            // Get the new value from the incoming fragment
+            const newValue = evt.detail.fragment.textContent.trim();
+            input.value = newValue;
           }
-          if (typeof data.arm1 === 'number') {
-            document.getElementById('arm1').value = data.arm1;
-            document.getElementById('arm1-val').textContent = data.arm1;
-          }
-          if (typeof data.arm2 === 'number') {
-            document.getElementById('arm2').value = data.arm2;
-            document.getElementById('arm2-val').textContent = data.arm2;
-          }
-          if (typeof data.wrist === 'number') {
-            document.getElementById('wrist').value = data.wrist;
-            document.getElementById('wrist-val').textContent = data.wrist;
-          }
-          evt.preventDefault();
         }
       });
     </script>
